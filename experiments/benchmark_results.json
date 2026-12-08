@@ -1,0 +1,263 @@
+{
+  "cpu": "AMD Ryzen Threadripper 7960X (single-core C11 clang -O3)",
+  "curve": "Ed25519 prime-order subgroup G_L (252.6-bit prime order L)",
+  "honest_sanity": {
+    "ltras_500": 500,
+    "sf_ltras_noncontig_500": 500
+  },
+  "atk1_witext_swap_theft": [
+    {
+      "t": 1,
+      "n": 10,
+      "ltras_theft_500": 500,
+      "sf_ltras_theft_500": 0
+    },
+    {
+      "t": 2,
+      "n": 10,
+      "ltras_theft_500": 500,
+      "sf_ltras_theft_500": 0
+    },
+    {
+      "t": 5,
+      "n": 10,
+      "ltras_theft_500": 500,
+      "sf_ltras_theft_500": 0
+    },
+    {
+      "t": 8,
+      "n": 16,
+      "ltras_theft_500": 500,
+      "sf_ltras_theft_500": 0
+    }
+  ],
+  "atk2_circulant_subthreshold_forgery": [
+    {
+      "t": 3,
+      "n": 10,
+      "corrupted_keys_used": 1,
+      "ltras_signforge_500": 500,
+      "ltras_preforge_500": 500,
+      "sf_ltras_forge_500": 0
+    },
+    {
+      "t": 4,
+      "n": 10,
+      "corrupted_keys_used": 2,
+      "ltras_signforge_500": 500,
+      "ltras_preforge_500": 500,
+      "sf_ltras_forge_500": 0
+    },
+    {
+      "t": 6,
+      "n": 10,
+      "corrupted_keys_used": 2,
+      "ltras_signforge_500": 500,
+      "ltras_preforge_500": 500,
+      "sf_ltras_forge_500": 0
+    },
+    {
+      "t": 7,
+      "n": 16,
+      "corrupted_keys_used": 1,
+      "ltras_signforge_500": 500,
+      "ltras_preforge_500": 500,
+      "sf_ltras_forge_500": 0
+    },
+    {
+      "t": 15,
+      "n": 32,
+      "corrupted_keys_used": 1,
+      "ltras_signforge_500": 500,
+      "ltras_preforge_500": 500,
+      "sf_ltras_forge_500": 0
+    }
+  ],
+  "atk2_thm4_eq925_dl_recovery_500": {
+    "t1": 0,
+    "t2": 0,
+    "t5": 0
+  },
+  "atk3_linkability_break": [
+    {
+      "t": 2,
+      "n": 10,
+      "ltras_tagsplit_ds_500": 500,
+      "ltras_0key_malleate_500": 500,
+      "sf_ltras_ds_500": 0,
+      "sf_ltras_mal_500": 0,
+      "sf_pigeonhole_link_500": 500
+    },
+    {
+      "t": 5,
+      "n": 10,
+      "ltras_tagsplit_ds_500": 500,
+      "ltras_0key_malleate_500": 500,
+      "sf_ltras_ds_500": 0,
+      "sf_ltras_mal_500": 0,
+      "sf_pigeonhole_link_500": 500
+    },
+    {
+      "t": 4,
+      "n": 16,
+      "ltras_tagsplit_ds_500": 500,
+      "ltras_0key_malleate_500": 500,
+      "sf_ltras_ds_500": 0,
+      "sf_ltras_mal_500": 0,
+      "sf_pigeonhole_link_500": 500
+    },
+    {
+      "t": 8,
+      "n": 16,
+      "ltras_tagsplit_ds_500": 500,
+      "ltras_0key_malleate_500": 500,
+      "sf_ltras_ds_500": 0,
+      "sf_ltras_mal_500": 0,
+      "sf_pigeonhole_link_500": 500
+    }
+  ],
+  "atk4_anonymity_and_subsets_n16_t4": {
+    "ltras_aanon_fixed_ring_win_500": 500,
+    "ltras_aanon_t1_perm_win_500": 500,
+    "ltras_aborted_swap_track_500": 500,
+    "sf_ltras_aborted_swap_track_500": 0,
+    "ltras_1cosigner_exact_subset_deanon_500": 500,
+    "random_4of16_utxo_signable_ltras_500": 3,
+    "random_4of16_utxo_signable_sf_ltras_500": 500
+  },
+  "benchmarks": [
+    {
+      "n": 10,
+      "t": 2,
+      "ltras_bytes": 416,
+      "sf_ltras_bytes": 864,
+      "ltras_ms": {
+        "genr": 0.1678,
+        "presign": 1.6721,
+        "preverify": 1.6497,
+        "adapt": 9.5e-05,
+        "verify": 1.5227,
+        "ext": 0.1249
+      },
+      "sf_ltras_ms": {
+        "genr": 0.0603,
+        "presign": 6.0484,
+        "preverify": 5.7252,
+        "adapt": 0.002237,
+        "verify": 5.8969,
+        "ext": 0.0748
+      }
+    },
+    {
+      "n": 10,
+      "t": 5,
+      "ltras_bytes": 512,
+      "sf_ltras_bytes": 2016,
+      "ltras_ms": {
+        "genr": 0.1256,
+        "presign": 1.8427,
+        "preverify": 1.6328,
+        "adapt": 0.000113,
+        "verify": 1.5573,
+        "ext": 0.1251
+      },
+      "sf_ltras_ms": {
+        "genr": 0.062,
+        "presign": 14.0429,
+        "preverify": 14.3456,
+        "adapt": 0.002189,
+        "verify": 14.845,
+        "ext": 0.0668
+      }
+    },
+    {
+      "n": 16,
+      "t": 2,
+      "ltras_bytes": 608,
+      "sf_ltras_bytes": 1248,
+      "ltras_ms": {
+        "genr": 0.1304,
+        "presign": 2.4209,
+        "preverify": 2.2773,
+        "adapt": 8.8e-05,
+        "verify": 2.3085,
+        "ext": 0.1545
+      },
+      "sf_ltras_ms": {
+        "genr": 0.0676,
+        "presign": 8.9985,
+        "preverify": 9.2563,
+        "adapt": 0.002237,
+        "verify": 9.1214,
+        "ext": 0.0615
+      }
+    },
+    {
+      "n": 16,
+      "t": 4,
+      "ltras_bytes": 672,
+      "sf_ltras_bytes": 2400,
+      "ltras_ms": {
+        "genr": 0.1313,
+        "presign": 2.429,
+        "preverify": 2.2527,
+        "adapt": 0.000107,
+        "verify": 2.4252,
+        "ext": 0.1335
+      },
+      "sf_ltras_ms": {
+        "genr": 0.0656,
+        "presign": 18.4306,
+        "preverify": 18.2649,
+        "adapt": 0.002214,
+        "verify": 17.9699,
+        "ext": 0.0597
+      }
+    },
+    {
+      "n": 32,
+      "t": 4,
+      "ltras_bytes": 1184,
+      "sf_ltras_bytes": 4448,
+      "ltras_ms": {
+        "genr": 0.1212,
+        "presign": 4.6191,
+        "preverify": 4.5046,
+        "adapt": 0.00012,
+        "verify": 4.4545,
+        "ext": 0.1504
+      },
+      "sf_ltras_ms": {
+        "genr": 0.0674,
+        "presign": 37.052,
+        "preverify": 37.2904,
+        "adapt": 0.002255,
+        "verify": 36.0656,
+        "ext": 0.0606
+      }
+    },
+    {
+      "n": 64,
+      "t": 8,
+      "ltras_bytes": 2336,
+      "sf_ltras_bytes": 16992,
+      "ltras_ms": {
+        "genr": 0.1233,
+        "presign": 9.1687,
+        "preverify": 8.3007,
+        "adapt": 9e-05,
+        "verify": 9.2082,
+        "ext": 0.1577
+      },
+      "sf_ltras_ms": {
+        "genr": 0.0611,
+        "presign": 144.4866,
+        "preverify": 142.8597,
+        "adapt": 0.002244,
+        "verify": 143.1221,
+        "ext": 0.0637
+      }
+    }
+  ],
+  "environment": "Single-core native C11 benchmark (clang 22.1.4 -O3)"
+}

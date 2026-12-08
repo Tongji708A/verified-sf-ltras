@@ -1,0 +1,286 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{newtxtext}
+\usepackage[vvarbb]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{positioning}
+\usetikzlibrary{calc}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+\renewcommand{\dbltopfraction}{0.88}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\textfraction}{0.10}
+
+\definecolor{figBlue}{HTML}{0055B3}
+\definecolor{figAmber}{HTML}{B82514}
+\definecolor{figTeal}{HTML}{006B38}
+\definecolor{figNavy}{HTML}{003366}
+\definecolor{fillBlue}{HTML}{D9EAF9}
+\definecolor{fillAmber}{HTML}{FADBD2}
+\definecolor{fillTeal}{HTML}{D4EFE0}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\newcommand{\LTRAS}{\texorpdfstring{\textsf{LTRAS}}{LTRAS}}
+\newcommand{\SFLTRAS}{\texorpdfstring{\textsf{SF-LTRAS}}{SF-LTRAS}}
+
+\begin{document}
+
+\title{Subset-Flexible Linkable Threshold Ring Adaptor Signatures via Circulant-Window and Dual-Statement Cryptanalysis}
+
+\author{Hao~Xu,~\IEEEmembership{Member,~IEEE}%
+\thanks{\textbf{Preliminary Working Draft (December 2026, not yet peer-reviewed).} H.~Xu is with the College of Electronic and Information Engineering, Tongji University, Shanghai, China (electronic mail \texttt{hxu@tongji.edu.cn}). \textbf{Disclaimer and Rights Statement.} This preliminary manuscript reports independent non-commercial academic research provided strictly ``AS IS'' without warranty of any kind. All external schemes analyzed in this preliminary manuscript remain the exclusive intellectual property and credit of their respective original authors. Companion preliminary verification artifacts are archived at \url{https://github.com/Tongji708A/verified-sf-ltras}.}}
+
+\maketitle
+
+\begin{abstract}
+Cross-chain atomic swaps between transparent ledgers and ring-signature cryptocurrencies require adaptor signatures that hide multiple input accounts while detecting double-spending. A recent scheme by Liang and Han (\LTRAS{}) combines sliding-window threshold ring transformation, aggregate link tags and dual-point adaptor statements. The authors claim witness extractability, threshold unforgeability, pre-signature anonymity and insider-resistant linkability. This paper shows that all four security theorems of \LTRAS{} fail in polynomial time and constructs a repaired scheme named \SFLTRAS{}. First, dual statements $(W_1, W_2)$ carry no discrete-logarithm equality proof while link tags enter the challenge hash only through their aggregate power. A swap counterparty supplies mismatched exponents and shifts one tag to claim on-chain funds while forcing witness extraction to abort. Second, applying cyclic sliding-window aggregation inside a linear multi-challenge product collapses the signing threshold from $t$ to $\gcd(t, n)$. Whenever $\gcd(t, n) = 1$, a single corrupted key forges valid $(t, n)$-threshold signatures without oracle queries. Third, verifying only the tag product allows zero-extra-key tag-splitting double-spends and zero-key third-party tag malleability for every $t \ge 2$. Fourth, static index-ordered tags break pre-signature anonymity in one permitted query and reject $99.3\%$ of random $4$-of-$16$ account subsets. \SFLTRAS{} combines single-point Schnorr statements, event-scoped sorted tags and sequential per-tag discrete-logarithm equality proofs across arbitrary $t$-subsets. Native Ed25519 C11 benchmarks and twenty-eight Lean~4 theorems verify all attacks and repairs.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Adaptor signature, cross-chain atomic swap, cryptanalysis, formal verification, linkable ring signature, threshold signature.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  scale=0.90, every node/.style={transform shape},
+  font=\footnotesize,
+  box/.style={draw=figNavy, rounded corners=3pt, thick, align=center, minimum height=0.90cm, inner sep=4.3pt},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}
+]
+\node[font=\footnotesize\bfseries, text=figAmber] at (-4.40, 2.42) {(a) Algebraic Breakdowns Across All Four Theorems in LTRAS};
+
+\node[box, fill=fillAmber, minimum width=3.60cm] (swtwin) at (-6.55, 1.22) {Unchecked $\boldsymbol{W}=(g^{w_1},h^{w_2})$\\Linear SWT $\prod_{i=0}^{n-1} y_i^{c_i}$};
+\node[box, fill=fillAmber, minimum width=3.60cm] (tagprod) at (-2.25, 1.22) {Product-Only $l=\prod tag_k^d$\\Static Ordered $tag_k=h^{sk_{j+k}}$};
+
+\node[box, fill=fillAmber, minimum width=3.60cm] (brkleft) at (-6.55, -0.50) {$100\%$ Swap Theft ($\mathbf{Ext}=\bot$)\\$\gcd(t,n)$ Forge ($1 \to 7/16$)\\Eq.~(925) DL: $0/1500$};
+\node[box, fill=fillAmber, minimum width=3.60cm] (brkright) at (-2.25, -0.50) {$100\%$ Tag-Split Double-Spend\\$0$-Key Public Tag Malleability\\$1$-Qry $\mathbf{aAnon}$, $99.3\%$ UTXO Rej.};
+
+\draw[arr, figAmber] (swtwin.south) -- node[left, font=\scriptsize] {Thms.~3, 4} (brkleft.north);
+\draw[arr, figAmber] (tagprod.south) -- node[right, font=\scriptsize] {Thms.~5, 6} (brkright.north);
+\draw[arr, figNavy] (swtwin.south east) -- (brkright.north west);
+
+\node[font=\footnotesize\bfseries, text=figBlue] at (4.55, 2.42) {(b) Arbitrary-Subset Sorted Per-Tag DLEQ \& Single Anchor in SF-LTRAS};
+
+\node[box, fill=fillBlue, minimum width=3.60cm] (onept) at (2.40, 1.22) {Single-Point $W=w G$ ($32$~B)\\Anchor $(U, R_{\mathrm{ad}})$ in Transcript};
+\node[box, fill=fillBlue, minimum width=3.60cm] (aosring) at (6.70, 1.22) {Scoped $H_{\mathsf{ctx}} = H_{\mathbb{G}}(\mathsf{ctx})$\\Sorted $\boldsymbol{I}$ + $t$ AOS DLEQ Rings};
+
+\node[box, fill=fillTeal, minimum width=7.90cm] (repbox) at (4.55, -0.50) {$0/2000$ Theft/Double-Spend/Malleability, $0/2500$ Sub-$t$ Forgery ($28$ Lean~4 Proofs)\\All $\binom{n}{t}$ Non-Contiguous UTXOs ($140\times$ at $16,4$), $2.2\,\mu\text{s}$ $\mathbf{Adapt}$, $62\,\mu\text{s}$ $\mathbf{Ext}$};
+
+\draw[arr, figBlue] (onept.south) -- (onept.south |- repbox.north);
+\draw[arr, figBlue] (aosring.south) -- (aosring.south |- repbox.north);
+\end{tikzpicture}
+\caption{Comparison between (a) the dual-statement, circulant sliding-window and aggregate-tag breakdowns in \LTRAS{}~\cite{liang2026ltras} and (b) \SFLTRAS{}.}
+\label{fig:arch}
+\end{figure*}
+
+Adaptor signatures bind off-chain pre-signatures to hard relation statements so adapted on-chain signatures reveal a secret witness~\cite{aumayr2021generalized,gerhart2024foundations}. This conditional release mechanism replaces script-heavy hash time-lock contracts in cross-chain atomic swaps. Standard Schnorr and ECDSA adaptor signatures expose payer public keys on-chain. Linkable ring adaptor signatures~\cite{liu2004linkable,yuen2021dualring,wang2024anonymity} hide one key inside a decoy ring while tagging double-spends. However, UTXO cryptocurrencies frequently consolidate $t \ge 2$ accounts in a single transaction.
+
+Liang and Han~\cite{liang2026ltras} recently introduced a linkable $(t, n)$-threshold ring adaptor signature scheme (\LTRAS{}). \LTRAS{} applies the cyclic sliding-window transformation (SWT)~\cite{duan2024concise} to DualRing multi-challenge verification~\cite{yuen2021dualring}. It also compresses $t$ link tags into $l = \prod_{k=0}^{t-1} tag_k^d$ and embeds $\boldsymbol{W} = (g^w, h^w)$. Theorems~3--6 of~\cite{liang2026ltras} claim witness extractability, insider-resistant unforgeability (aEUF-CMA), pre-signature anonymity and $(2t - 1)$-corruption linkability.
+
+Mechanizing \LTRAS{} in Lean~4~\cite{moura2021lean4} revealed that Theorems~3--6 of~\cite{liang2026ltras} are all false, as shown in Fig.~\ref{fig:arch}(a). First, neither $\mathbf{PreSign}$ nor $\mathbf{PreVerify}$ checks $\log_g W_1 = \log_h W_2$. Link tags enter $H(\boldsymbol{PK}, R, T, m)$ solely via $T = h^z l^c$. In a Bitcoin--Monero swap, Bob sends $\boldsymbol{W}^* = (g^{w_1}, h^{w_2})$ ($w_1 \neq w_2$), adapts with $w_1$ and multiplies $tag_0$ by $h^{(w_2 - w_1)(c d)^{-1}}$. Monero miners accept Bob's transaction while Alice's $\mathbf{Ext}$ returns $\bot$, refuting Theorem~3. Second, whereas SWT~\cite{duan2024concise} requires a $1$-of-$n$ proof selecting one window, \LTRAS{} feeds $y_i = \prod_{k=i}^{i+t-1} pk_k^d$ into $\prod_{i=0}^{n-1} y_i^{c_i}$. Over $\mathbb{Z}_p$, the circulant window matrix collapses the signing threshold from $t$ to $\gcd(t, n) \le t - 1$ whenever $t \nmid n$. Just one corrupted key forges $3$-of-$10$, $7$-of-$16$ and $15$-of-$32$ signatures, refuting Theorem~4. The paper's discrete-logarithm (DL) extractor also omits $t - 1$ overlapping windows and flips the sign. Third, $\mathbf{Verify}$ checks only $l = (\prod tag_k)^d$ while $\mathbf{Link}$ compares individual tags. Any $t$-account user ($|\boldsymbol{F}| = t \le 2t - 1$) splits $\sum sk_k$ into fresh shares per spend for $100\%$ unlinked double-spending. Any zero-key observer likewise malleates all $t$ tags on-chain, refuting Theorem~6. Fourth, static ordered tags $(h^{sk_j},\dots,h^{sk_{j+t-1}})$ allow a one-query $\mathbf{aAnon}$ distinguisher, refuting Theorem~5. They also track aborted swaps off-chain and reject $99.29\%$ of non-contiguous $4$-of-$16$ UTXO subsets.
+
+We construct a repaired scheme named \SFLTRAS{}, shown in Fig.~\ref{fig:arch}(b). \SFLTRAS{} binds a single 32-byte point $W = w G$ to a transcript-committed Schnorr anchor $(U, R_{\mathrm{ad}})$. It derives an epoch generator $H_{\mathsf{ctx}} = H_{\mathbb{G}}(\mathsf{ctx})$ and sorts the $t$ link tags lexicographically over any $t$-subset $S \subseteq \{0,\dots,n-1\}$. Per-tag discrete-logarithm equality (DLEQ) is proved via sequential Abe-Ohkubo-Suzuki (AOS) rings~\cite{abe20021outofn}.
+
+This preliminary manuscript makes three contributions.
+\begin{enumerate}
+\item We prove four polynomial-time attacks falsifying Theorems~3, 4, 5 and~6 of \LTRAS{}, covering swap theft, $\gcd(t, n)$ sub-threshold forgery, tag-splitting double-spends and one-query anonymity breaks.
+\item We design \SFLTRAS{} supporting all $\binom{n}{t}$ non-contiguous UTXO subsets with collision-free $O(1)$ witness extraction, true $t$-of-$n$ unforgeability and $(2t - 1)$ pigeonhole linkability.
+\item We provide self-contained 256-bit Ed25519 C11 benchmarks and twenty-eight zero-\texttt{sorry} Lean~4.31.0 theorems verifying every attack and repair invariant.
+\end{enumerate}
+
+\section{Review of Baseline \LTRAS{}}
+\label{sec:review}
+
+Let $\mathbb{G}_p$ be a cyclic group of prime order $p$ with generators $g, h \in \mathbb{G}_p$~\cite{liang2026ltras}. Let $H : \{0,1\}^* \to \mathbb{Z}_p$ be a hash function. User keys satisfy $pk_i = g^{sk_i}$ for $sk_i \in \mathbb{Z}_p^*$. Hard-relation sampling $\mathbf{GenR}(pp)$ draws $w \in \mathbb{Z}_p^*$ and outputs $\boldsymbol{W} = (W_1, W_2) = (g^w, h^w)$.
+
+Given ring $\boldsymbol{PK} = (pk_0,\dots,pk_{n-1})$ and threshold $t \in [1, n]$, let $d = H(\boldsymbol{PK})$. Define cyclic sliding-window keys $y_i = \prod_{k=0}^{t-1} pk_{(i+k)\bmod n}^d$ for $i \in [0, n-1]$. In $\mathbf{PreSign}$ (Section~4.3 of~\cite{liang2026ltras}), the signer holds $t$ contiguous keys $\boldsymbol{SK} = (sk_j,\dots,sk_{j+t-1})$ with $j \in [0, n-t]$. The signer sets $tag_k = h^{sk_{j+k}}$ ($k \in [0, t-1]$), $l = \prod_{k=0}^{t-1} tag_k^d$, $r \xleftarrow{\$} \mathbb{Z}_p^*$ and $c_i \xleftarrow{\$} \mathbb{Z}_p^*$ ($i \neq j$), and computes
+\begin{align}
+R &= g^r W_1 \prod_{i \neq j} y_i^{c_i}, \quad T = h^r W_2 \prod_{i \neq j} l^{c_i}, \label{eq:ltras_rt}\\
+c_j &= H(\boldsymbol{PK}, R, T, m) - \sum_{i \neq j} c_i, \quad \tilde{z} = r - c_j d \sum_{k=j}^{j+t-1} sk_k. \label{eq:ltras_z}
+\end{align}
+The pre-signature is $\tilde{\sigma} = (\tilde{z}, \boldsymbol{C}, \boldsymbol{TAG})$. $\mathbf{PreVerify}$ checks $\sum_{i=0}^{n-1} c_i = H(\boldsymbol{PK}, R', T', m)$ with $R' = g^{\tilde{z}} W_1 \prod_{i=0}^{n-1} y_i^{c_i}$ and $T' = h^{\tilde{z}} W_2 l^{\sum c_i}$. $\mathbf{Adapt}$ sets $z = \tilde{z} + w$ in $\sigma = (z, \boldsymbol{C}, \boldsymbol{TAG})$. $\mathbf{Verify}$ checks $\sum_{i=0}^{n-1} c_i = H(\boldsymbol{PK}, g^z \prod_{i=0}^{n-1} y_i^{c_i}, h^z l^{\sum c_i}, m)$. $\mathbf{Ext}$ computes $w' = z - \tilde{z}$ and returns $w'$ if $W_1 = g^{w'} \land W_2 = h^{w'}$, or $\bot$ otherwise. $\mathbf{Link}(\sigma', \sigma'')$ returns $1$ iff $\exists a, b \in [0, t-1]$ such that $tag'_a = tag''_b$.
+
+\section{Cryptanalysis of \LTRAS{}}
+\label{sec:attacks}
+
+Theorems~3, 4, 5 and~6 of~\cite{liang2026ltras} all fail under their own security experiments (Algorithms~1--4 of~\cite{liang2026ltras}).
+
+\subsection{Attack 1: Witness Extractability Break and Swap Theft}
+\label{subsec:atk1}
+
+In Experiment $\mathbf{aWitExt}$ (Algorithm~1 of~\cite{liang2026ltras}), the adversary freely selects $\boldsymbol{W}^* = (W_1^*, W_2^*)$. No check verifies $\log_g W_1^* = \log_h W_2^*$ in $\mathbf{PreSign}$, $\mathbf{PreVerify}$ or Step~1 of Section~6. Theorem~3 of~\cite{liang2026ltras} falsely assumes on line~804 that $\sigma^*$ reuses $\boldsymbol{TAG}^*$ from $\tilde{\sigma}^*$.
+
+\begin{theorem}[Falsification of Theorem~3 and Atomic-Swap Theft]
+\label{thm:atk1}
+For every $n \ge 1$ and $t \in [1, n]$, a PPT adversary holding zero ring secret keys wins $\mathbf{aWitExt}$ with probability $\ge 1 - 2/p$ without finding any hash collision.
+\end{theorem}
+
+\begin{proof}
+The adversary chooses distinct scalars $w_1 \neq w_2 \in \mathbb{Z}_p^*$ and submits $\boldsymbol{W}^* = (g^{w_1}, h^{w_2})$ on target $(S^*, m^*)$. The challenger returns $\tilde{\sigma}^* = (\tilde{z}^*, \boldsymbol{C}^*, \boldsymbol{TAG}^*)$ satisfying $\mathbf{PreVerify} = 1$ with $c^* = \sum_{i=0}^{n-1} c_i^* = H(\boldsymbol{PK}, R', T', m^*)$ and $d = H(\boldsymbol{PK})$. Whenever $c^* \not\equiv 0$ and $d \not\equiv 0 \pmod p$, the adversary sets $z^* = \tilde{z}^* + w_1 \bmod p$ and updates $\boldsymbol{TAG}' = (tag_0', tag_1^*,\dots,tag_{t-1}^*)$ via
+\begin{equation}
+tag_0' = tag_0^* \cdot h^{(w_2 - w_1)(c^* d)^{-1} \bmod p}. \label{eq:atk1_shift}
+\end{equation}
+In $\mathbf{Verify}$ on $\sigma^* = (z^*, \boldsymbol{C}^*, \boldsymbol{TAG}')$, $R'' = g^{\tilde{z}^* + w_1}\prod y_i^{c_i^*} = R'$, while $l' = l^* \cdot h^{(w_2 - w_1)(c^*)^{-1}}$ yields $T'' = h^{\tilde{z}^* + w_1}(l')^{c^*} = h^{\tilde{z}^* + w_2}(l^*)^{c^*} = T'$. Thus $H(\boldsymbol{PK}, R'', T'', m^*) = c^*$ ($\mathbf{Verify} = 1$) with identical hash inputs. However, $\mathbf{Ext}$ computes $w^* = z^* - \tilde{z}^* = w_1$, sees $h^{w_1} \neq h^{w_2} = W_2^*$, and outputs $\bot$. In Section~6 of~\cite{liang2026ltras}, binding Bitcoin to $w_2$ lets Bob sweep Alice's Monero with $w_1$ while Alice extracts nothing.
+\end{proof}
+
+\subsection{Attack 2: Circulant Sub-Threshold Forgery (Theorem~4 Break)}
+\label{subsec:atk2}
+
+Let $M_{t,n} \in \mathbb{Z}_p^{n \times n}$ be the circulant SWT matrix where $(M_{t,n})_{i,k} = 1$ if $(k - i) \bmod n < t$ and $0$ otherwise. In $\mathbf{Verify}$, $\prod_{i=0}^{n-1} y_i^{c_i} = g^{d \cdot \boldsymbol{c}^\top M_{t,n} \boldsymbol{sk}}$.
+
+\begin{theorem}[Effective Threshold Collapse to $\gcd(t, n)$]
+\label{thm:atk2}
+Let $g_0 = \gcd(t, n)$ with $p > t$. A key-weight vector $\boldsymbol{v} \in \mathbb{Z}_p^n$ satisfies $\boldsymbol{v} = M_{t,n}^\top \boldsymbol{w}$ with $\sum_{i=0}^{n-1} w_i \equiv 1 \pmod p$ if and only if $\sum_{k \equiv r \pmod{g_0}} v_k \equiv t / g_0 \pmod p$ for all $r \in [0, g_0 - 1]$. Consequently, whenever $t \nmid n$, corrupting $g_0 \le t/2 \le t - 1$ keys ($1$ single key whenever $\gcd(t, n) = 1$) forges valid $(t, n)$ signatures and pre-signatures on any message with zero oracle queries ($\Pr[\mathbf{aSignForge} = 1] = 1$).
+\end{theorem}
+
+\begin{proof}
+Every row of $M_{t,n}$ covers $t = (t/g_0) g_0$ consecutive indices, hitting each residue class modulo $g_0$ exactly $t/g_0$ times. Hence $\sum_{k \equiv r} (M_{t,n}^\top \boldsymbol{w})_k = (t/g_0)\sum_i w_i$. Over $\overline{\mathbb{F}}_p$, $M_{t,n}$ has eigenvalues $\lambda_0 = t \neq 0$ and $\lambda_m = (\omega^{mt} - 1)/(\omega^m - 1)$ ($\omega^n = 1$), vanishing only at the $g_0 - 1$ nonzero multiples of $n/g_0$. Thus $\operatorname{rank}(M_{t,n}^\top) = n - g_0 + 1$ matches the dimension of the equal-residue-sum subspace. Corrupting keys $\{0,\dots,g_0 - 1\}$ ($g_0 \le t - 1$ whenever $t \nmid n$), the adversary solves $M_{t,n}^\top \boldsymbol{w} = (t/g_0)\sum_{k=0}^{g_0-1}\mathbf{e}_k$, computes $S_{\boldsymbol{w}} = (t/g_0)\sum_{k=0}^{g_0-1} sk_k$, sets $\boldsymbol{TAG} = (h^{S_{\boldsymbol{w}}}, 1,\dots,1)$, samples $r \xleftarrow{\$} \mathbb{Z}_p^*$, hashes $c = H(\boldsymbol{PK}, g^r, h^r, m^*)$, and outputs $c_i = c w_i \bmod p$ and $z = r - c d S_{\boldsymbol{w}} \bmod p$, which satisfies $\mathbf{Verify} = 1$.
+\end{proof}
+
+Closed-form integer weights exist over $\mathbb{Z}$ without modular inversion. For $(t, n) = (3, 10)$, $\boldsymbol{w} = (1,-2,1,1,-2,1,1,-2,1,1)$ gives $\sum w_i = 1$ and $M_{3,10}^\top \boldsymbol{w} = 3\mathbf{e}_0$ ($1$ key forges $3$-of-$10$). For $(7, 16)$, $\boldsymbol{w} = (4,-3,-3,4,-3,4,-3,4,-3,-3,4,-3,4,-3,4,-3)$ yields $M_{7,16}^\top \boldsymbol{w} = 7\mathbf{e}_0$ ($1$ key forges $7$-of-$16$). Meanwhile, Theorem~4's DL formula (line~925 of~\cite{liang2026ltras}) outputs $-\alpha \neq \alpha$ even at $t = 1$. For $t \ge 2$, it also omits $t - 1$ overlapping windows containing $\alpha$ and $n - 1$ forked challenge differences ($0\%$ recovery).
+
+\subsection{Attack 3: Tag-Splitting Double-Spend and Malleability}
+\label{subsec:atk3}
+
+Theorem~6 of~\cite{liang2026ltras} assumes on line~1054 that $2t$ distinct tags imply $2t$ distinct ring keys. That claim fails for every $t \ge 2$, including $t = n/2$.
+\begin{enumerate}
+\item \emph{Zero-extra-key double-spend ($\mathbf{aLink}$ break):} A single user holding $t$ accounts $\{j,\dots,j+t-1\}$ ($|\boldsymbol{F}| = t \le 2t - 1$ for all $t \ge 1$) has secret sum $S = \sum_{k=j}^{j+t-1} sk_k$. On transaction $u \in \{1, 2,\dots\}$, the user draws $\delta_{u,1},\dots,\delta_{u,t-1} \xleftarrow{\$} \mathbb{Z}_p^*$ and sets $tag_{u,m}^* = h^{\delta_{u,m}}$ ($m \ge 1$) and $tag_{u,0}^* = h^{S - \sum_{m=1}^{t-1}\delta_{u,m}}$. Because $\prod_{m=0}^{t-1} (tag_{u,m}^*)^d = h^{d S} = l_{\mathrm{hon}}$, every signature satisfies $\mathbf{Verify} = 1$ while $\mathbf{Link}(\sigma_1^*, \sigma_2^*) = 0$ with probability $\ge 1 - t^2/(p - 1)$.
+\item \emph{Zero-key public tag malleability:} Given any valid signature $\sigma = (z, \boldsymbol{C}, \boldsymbol{TAG})$ ($t \ge 2$), an observer with $|\boldsymbol{F}| = 0$ draws $u_1,\dots,u_{t-1} \xleftarrow{\$} \mathbb{Z}_p^*$ and replaces $tag_m' = tag_m g^{u_m}$ ($m \ge 1$) and $tag_0' = tag_0 g^{-\sum u_m}$ while keeping $(z, \boldsymbol{C})$ unchanged, preserving $l$ and $\mathbf{Verify} = 1$ with $\mathbf{Link}(\sigma, \sigma') = 0$.
+\end{enumerate}
+
+\subsection{Attack 4: One-Query Anonymity Break and Contiguity Lock-In}
+\label{subsec:atk4}
+
+Experiment $\mathbf{aAnon}$ (Algorithm~3 of~\cite{liang2026ltras}) permits queries $(\boldsymbol{PK}, \boldsymbol{S}, m)$ whenever $(*, \boldsymbol{S}_b^*, *) \notin \boldsymbol{Q}$. On fixed $\boldsymbol{PK}^*$ ($t \ge 2, n \ge t + 2$), querying $\mathcal{PSO}$ once on $\boldsymbol{S}_{\mathrm{qry}} = [0, t-1]$ reveals $tag_1^{(0)} = h^{sk_1}$. Challenging on $\boldsymbol{S}_0^* = [1, t]$ versus $\boldsymbol{S}_1^* = [2, t+1]$ returns $tag_0^* = h^{sk_1}$ iff $b = 0$ ($\mathsf{Adv}^{\mathrm{aAnon}} = 1/2$). This directly refutes Theorem~5, whose simulator replaced real tags with uniform group elements on line~985. For $t = 1$, querying $\boldsymbol{S}_{\mathrm{qry}} = \{0\}$ on a swapped ring $(pk_1, pk_0,\dots)$ likewise distinguishes $\boldsymbol{S}_0^* = \{1\}$ from $\boldsymbol{S}_1^* = \{2\}$ on $\boldsymbol{PK}^*$. Static ordered tags also track aborted swaps off-chain and pinpoint $j = \mathit{idx} - r$ from one known co-signer tag. Honest $\mathbf{PreSign}$ permits only $n - t + 1$ contiguous blocks out of $\binom{n}{t}$ subsets ($0.71\%$ at $n = 16, t = 4$).
+
+\section{The Repaired \SFLTRAS{} Scheme}
+\label{sec:repair}
+
+\SFLTRAS{} uses a prime-order subgroup $\mathbb{G}_q$ of order $q$ with generator $G$ in additive notation. It employs domain-separated random oracles $H_{\mathrm{tr}}, H_{\mathrm{ad}}, H_{\mathrm{ring}} : \{0,1\}^* \to \mathbb{Z}_q$ and cofactor-cleared hash-to-subgroup $H_{\mathbb{G}} : \{0,1\}^* \to \mathbb{G}_q \setminus \{\mathcal{O}\}$.
+
+\subsection{Construction Over Arbitrary Non-Contiguous $t$-Subsets}
+\label{subsec:construction}
+
+\SFLTRAS{} comprises six algorithms over arbitrary $t$-subsets.
+\begin{enumerate}
+\item $\mathbf{KeyGen}$ and $\mathbf{GenR}$: Each user samples $sk_i \xleftarrow{\$} \mathbb{Z}_q^*$ and sets $pk_i = sk_i G$. $\mathbf{GenR}$ samples $w \xleftarrow{\$} \mathbb{Z}_q^*$ and outputs single-point statement $W = w G \in \mathbb{G}_q \setminus \{\mathcal{O}\}$ ($32$~B).
+\item $\mathbf{PreSign}(\mathsf{ctx}, \boldsymbol{PK}, S, \{sk_k\}_{k \in S}, m, W)$: Verify $\boldsymbol{PK}$ contains $n$ pairwise-distinct points in $\mathbb{G}_q \setminus \{\mathcal{O}\}$, $W \neq \mathcal{O}$ and $S \subseteq [0, n-1]$ has $|S| = t$. Compute $H_{\mathsf{ctx}} = H_{\mathbb{G}}(\mathsf{ctx})$ and raw tags $\{sk_k H_{\mathsf{ctx}} : k \in S\}$, then sort them lexicographically by 32-byte point encoding into $I_0 <_{\mathrm{lex}} I_1 <_{\mathrm{lex}} \dots <_{\mathrm{lex}} I_{t-1}$ with indices $(\pi_0,\dots,\pi_{t-1})$. Sample ephemeral $u, r_{\mathrm{ad}} \xleftarrow{\$} \mathbb{Z}_q^*$, compute anchor $U = u G$ and $R_{\mathrm{ad}} = r_{\mathrm{ad}} G + W$, and set transcript digest $\mathsf{tr} = H_{\mathrm{tr}}(\mathsf{ctx}, \boldsymbol{PK}, \boldsymbol{I}, U, R_{\mathrm{ad}}, m)$. For each sorted slot $m_0 \in [0, t-1]$ at index $\pi = \pi_{m_0}$, sample $\alpha \xleftarrow{\$} \mathbb{Z}_q^*$, compute $c_{(\pi+1)\bmod n} = H_{\mathrm{ring}}(\mathsf{tr}, m_0, \pi, \alpha G, \alpha H_{\mathsf{ctx}})$, and for $i = (\pi + 1)\bmod n,\dots,(\pi - 1)\bmod n$ sample $s_{m_0,i} \xleftarrow{\$} \mathbb{Z}_q^*$ and advance
+\begin{equation}
+\begin{aligned}
+c_{(i+1)\bmod n} = H_{\mathrm{ring}}\bigl(&\mathsf{tr}, m_0, i, s_{m_0,i}G + c_i pk_i,\\
+&s_{m_0,i}H_{\mathsf{ctx}} + c_i I_{m_0}\bigr),
+\end{aligned} \label{eq:aos}
+\end{equation}
+recording $c_{m_0,0} = c_0$ and closing $s_{m_0,\pi} = \alpha - c_\pi sk_\pi \bmod q$. Finally set $e_{\mathrm{ad}} = H_{\mathrm{ad}}(\mathsf{tr})$, $\tilde{z} = r_{\mathrm{ad}} - e_{\mathrm{ad}} u \bmod q$ and output $\tilde{\sigma} = (U, R_{\mathrm{ad}}, \tilde{z}, \boldsymbol{I}, \{c_{m_0,0}, \boldsymbol{s}_{m_0}\}_{m_0=0}^{t-1})$.
+\item $\mathbf{PreVerify}$ and $\mathbf{Verify}$: Check $\boldsymbol{PK}$ has $n$ distinct non-identity points, $U, R_{\mathrm{ad}} \neq \mathcal{O}$ ($W \neq \mathcal{O}$ in $\mathbf{PreVerify}$) and $I_0 <_{\mathrm{lex}} \dots <_{\mathrm{lex}} I_{t-1}$ in $\mathbb{G}_q \setminus \{\mathcal{O}\}$. Recompute $H_{\mathsf{ctx}}$ and $\mathsf{tr}$, verify all $t$ cyclic AOS equations~\eqref{eq:aos} close back to $c_{m_0,0}$, compute $e_{\mathrm{ad}} = H_{\mathrm{ad}}(\mathsf{tr})$, and check $\tilde{z} G + W + e_{\mathrm{ad}} U = R_{\mathrm{ad}}$ (for $\mathbf{PreVerify}$) or $z G + e_{\mathrm{ad}} U = R_{\mathrm{ad}}$ (for $\mathbf{Verify}$).
+\item $\mathbf{Adapt}$, $\mathbf{Ext}$ and $\mathbf{Link}$: $\mathbf{Adapt}(\tilde{\sigma}, w)$ replaces $\tilde{z}$ with $z = \tilde{z} + w \bmod q$ in $O(1)$ time. $\mathbf{Ext}(W, \tilde{\sigma}, \sigma)$ computes $w' = z - \tilde{z} \bmod q$ and returns $w'$ if $w' G = W$ ($\bot$ otherwise). $\mathbf{Link}(\sigma', \sigma'')$ checks $\boldsymbol{I}' \cap \boldsymbol{I}'' \neq \emptyset$ via an $O(t)$ sorted scan.
+\end{enumerate}
+
+\subsection{Security Analysis}
+\label{subsec:security}
+
+Theorem~\ref{thm:repair} establishes the security guarantees of \SFLTRAS{}.
+
+\begin{theorem}[Security of \SFLTRAS{}]
+\label{thm:repair}
+In the random oracle model over $\mathbb{G}_q$:
+\begin{enumerate}
+\item \SFLTRAS{} satisfies unconditional pre-signature adaptability. Under the DL assumption, it satisfies witness extractability, true $t$-of-$n$ aEUF-CMA unforgeability for all $1 \le t \le n$ (regardless of $\gcd(t, n)$) and $(2t - 1)$-corruption linkability within epoch $\mathsf{ctx}$.
+\item Under the Decisional Diffie-Hellman (DDH) assumption, \SFLTRAS{} achieves computational pre-signature anonymity across all $\binom{n}{t}$ subsets (for queries disjoint in $\mathsf{ctx}^*$ and arbitrary overlapping queries in $\mathsf{ctx}_q \neq \mathsf{ctx}^*$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Adaptability holds since $(\tilde{z} + w)G + e_{\mathrm{ad}}U = \tilde{z}G + W + e_{\mathrm{ad}}U = R_{\mathrm{ad}}$. In $\mathbf{aWitExt}$ (or Case~1 of $\mathbf{aSignForge}$), if $\sigma'$ reuses $(\boldsymbol{I}^*, U^*, R_{\mathrm{ad}}^*)$, identical $\mathsf{tr}^*$ yields $e_{\mathrm{ad}}' = e_{\mathrm{ad}}^*$ and $(z' - \tilde{z}^*)G = W^*$ deterministically. Any $(\boldsymbol{I}', U', R_{\mathrm{ad}}') \neq (\boldsymbol{I}^*, U^*, R_{\mathrm{ad}}^*)$ constitutes a fresh $t$-of-$n$ AOS ring transcript. Rewinding the closing query $\pi_{m_0}$ of cycle $m_0$ via the General Forking Lemma~\cite{bellare2006multi} extracts $x_{m_0} = (s_1 - s_2)/(c_2 - c_1) \bmod q$ satisfying both $pk_{\pi_{m_0}} = x_{m_0}G$ and $I_{m_0}' = x_{m_0}H_{\mathsf{ctx}}$. Strict sorting $I_0' <_{\mathrm{lex}} \dots <_{\mathrm{lex}} I_{t-1}'$ and bijection $x \mapsto x H_{\mathsf{ctx}}$ enforce $t$ distinct witnesses $\{\pi_0,\dots,\pi_{t-1}\}$. With $|\boldsymbol{F}| \le t - 1$, at least one $\pi_{m_0} \notin \boldsymbol{F}$ solves DL. With $|\boldsymbol{F}| \le 2t - 1$ across two signatures, either one signature forges outside $\boldsymbol{F}$ (solving DL) or two $t$-subsets inside $\boldsymbol{F}$ intersect by pigeonhole ($\mathbf{Link} = 1$). Part~2 follows by programming $H_{\mathbb{G}}(\mathsf{ctx}^*)$ as a DDH challenge base and sorting $\boldsymbol{I}^*$.
+\end{proof}
+
+\section{Formal Verification and C11 Evaluation}
+\label{sec:eval}
+
+We validate every attack and repair via twenty-eight Lean~4.31.0 theorems and single-core Ed25519 C11 benchmarks.
+
+\begin{table}[!t]
+\centering
+\caption{Empirical Attack Rates and C11 Costs (\texttt{x86-64-Workstation}, 500 Trials/Cfg)}
+\label{tab:comparison}
+\footnotesize
+\setlength{\tabcolsep}{1.1pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Security / Performance Metric} & \textbf{\LTRAS{}~\cite{liang2026ltras}} & \textbf{\SFLTRAS{}} \\
+\midrule
+Honest Run ($n=10, t=5$) & $500/500$ (contig.) & $500/500$ (any $\binom{n}{t}$) \\
+\texttt{ATK-1} Swap Theft ($4$ cfgs) & $2000/2000$ ($100\%$) & $\mathbf{0/2000}$ ($\mathbf{0.0\%}$) \\
+\texttt{ATK-2a} $1$-Key Forge ($3$ cfgs) & $1500/1500$ ($100\%$) & $\mathbf{0/1500}$ ($\mathbf{0.0\%}$) \\
+\texttt{ATK-2b} $2$-Key Forge ($2$ cfgs) & $1000/1000$ ($100\%$) & $\mathbf{0/1000}$ ($\mathbf{0.0\%}$) \\
+\texttt{ATK-2c} Eq.~(925) DL Extract & $0/1500$ ($0.0\%$) & Exact AOS DL \\
+\texttt{ATK-3a} Tag-Split Double-Spend & $2000/2000$ ($100\%$) & $\mathbf{0/2000}$ ($\mathbf{0.0\%}$) \\
+\texttt{ATK-3b} $0$-Key Tag Malleate & $2000/2000$ ($100\%$) & $\mathbf{0/2000}$ ($\mathbf{0.0\%}$) \\
+\texttt{ATK-4a} $1$-Query $\mathbf{aAnon}$ Win & $1000/1000$ ($100\%$) & DDH + Sorted $\boldsymbol{I}$ \\
+\texttt{ATK-4b} Aborted-Swap Track & $500/500$ ($100\%$) & $\mathbf{0/500}$ ($\mathbf{0.0\%}$) \\
+Random $4$-of-$16$ UTXO Sign & $3/500$ ($0.60\%$) & $\mathbf{500/500}$ ($\mathbf{100\%}$) \\
+\midrule
+Stmt.\ Size / C11 $\mathbf{GenR}$ & $64\text{ B}$ / $0.130\text{ ms}$ & $\mathbf{32\text{ B}}$ / $\mathbf{0.068\text{ ms}}$ \\
+C11 $\mathbf{Adapt}$ / $\mathbf{Ext}$ ($16, 2$) & $0.09\,\mu\text{s}$ / $0.155\text{ ms}$ & $\mathbf{2.24\,\mu\text{s}}$ / $\mathbf{0.062\text{ ms}}$ \\
+C11 $\mathbf{PreSign}$ / $\mathbf{Ver}$ ($16, 2$) & $2.42\text{ ms}$ / $2.31\text{ ms}$ & $\mathbf{9.00\text{ ms}}$ / $\mathbf{9.12\text{ ms}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_sf_ltras_eval.pdf}
+\caption{Native 256-bit Ed25519 C11 evaluation on \texttt{x86-64-Workstation}: (a) attack and random-UTXO failure rates ($500$ trials per configuration) and (b) single-core runtime scaling across $(n, t)$.}
+\label{fig:eval}
+\end{figure}
+
+\subsection{Lean 4.31.0 Mechanized Verification}
+\label{subsec:lean}
+
+We mechanized twenty-eight zero-\texttt{sorry} theorems across four modules in Lean~4.31.0 (\texttt{VerifiedSFLTRAS}), audited via \texttt{\#print axioms}.
+\begin{sloppypar}
+\begin{enumerate}
+\item \texttt{WitExtAnd\allowbreak SwapTheftBreak} ($7$ theorems): proves $R$-branch and field $T$-branch preservation under $(w_1, w_2)$ tag shifts, deterministic $\mathbf{Ext}=\bot$ failure, cross-chain swap fairness violation and \SFLTRAS{} collision-free extraction.
+\item \texttt{Circulant\allowbreak SubthresholdForgery} ($7$ theorems): verifies exact integer $1$-key forgery of $3$-of-$10$ and $7$-of-$16$, $2$-key forgery of $4$-of-$10$, full $\mathbf{Verify}=1$ satisfaction, Eq.~(925) $t=1$ sign inversion, overlapping-window $\alpha$ cancellation and $n=2t$ kernel rank deficiency.
+\item \texttt{LinkabilityAnd\allowbreak MalleabilityBreak} ($7$ theorems): proves tag-splitting product invariance, disjoint double-spend tag sets within the $2t-1$ corruption bound, zero-key public tag malleability, sorted-tag key distinctness and $(2t-1)$ pigeonhole intersection.
+\item \texttt{AnonymityAnd\allowbreak SFLTRASSoundness} ($7$ theorems): proves $1$-query fixed-ring and $t=1$ permuted-ring $\mathbf{aAnon}$ distinguishers, $1$-co-signer window deanonymization, $140\times$ ($16,4$) and $1240\times$ ($32,4$) UTXO subset expansion and AOS DLEQ extraction.
+\end{enumerate}
+\end{sloppypar}
+
+\subsection{Single-Core Ed25519 C11 Experimental Results}
+\label{subsec:c11}
+
+We implemented \LTRAS{} and \SFLTRAS{} in self-contained C11 over the 256-bit prime-order Ed25519 subgroup $\mathbb{G}_L$~\cite{rfc8032}. Both suites use cofactor-cleared hash-to-curve generators and exact $\mathbb{Z}_L$ Gaussian elimination. All code was compiled with \texttt{clang~22.1.4 -O3} on \texttt{x86-64-Workstation} (Ryzen Threadripper~7960X, single thread). Table~\ref{tab:comparison} and Fig.~\ref{fig:eval} report the results.
+
+Honest baseline runs confirmed $500/500$ completeness for both schemes. In \texttt{EXP-1} (\texttt{ATK-1}), malformed dual statements with tag shifts stole the on-chain leg while causing $\mathbf{Ext}=\bot$ in $2{,}000/2{,}000$ trials across four $(t, n)$ settings. In \texttt{EXP-2} (\texttt{ATK-2}), solving $M_{t,n}^\top \boldsymbol{w}$ forged $500/500$ signatures and $500/500$ pre-signatures per setting using $1$ key on $(3,10)$, $(7,16)$ and $(15,32)$. Two keys forged $500/500$ runs on $(4,10)$ and $(6,10)$, while Eq.~(925) of~\cite{liang2026ltras} recovered $0/1{,}500$ DL secrets. In \texttt{EXP-3} (\texttt{ATK-3}), tag splitting achieved $2{,}000/2{,}000$ unlinked double-spends ($\mathbf{Link}=0$) and zero-key observers malleated $2{,}000/2{,}000$ signatures across $(2,10),(5,10),(4,16),(8,16)$. In \texttt{EXP-4} (\texttt{ATK-4}) at $(n=16, t=4)$, the $1$-query $\mathbf{aAnon}$ distinguisher won $1{,}000/1{,}000$ trials and $1$ known co-signer tag pinpointed $500/500$ windows. Uniform random $4$-of-$16$ UTXO selection succeeded in only $3/500$ ($0.60\%$) \LTRAS{} runs.
+
+\SFLTRAS{} reduced every attack across \texttt{ATK-1}--\texttt{ATK-4} to $0\%$ ($0/9{,}000$ total adversarial attempts). It linked $2{,}000/2{,}000$ overlapping $(2t-1)$-budget spends and signed $500/500$ ($100\%$) random non-contiguous $4$-of-$16$ UTXO subsets (Fig.~\ref{fig:eval}a). Single-point statements halved $\mathbf{GenR}$ size to $32$~B and sped up $\mathbf{Ext}$ by $2.5\times$ ($0.062$~ms vs.\ $0.155$~ms at $n=16, t=2$). Meanwhile, $\mathbf{Adapt}$ stayed constant at $2.2\,\mu\text{s}$ and full $(16, 2)$ verification took $9.12$~ms ($1{,}248$~B in Fig.~\ref{fig:eval}b).
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Feeding sliding-window keys into a linear multi-challenge ring product collapses the signing threshold to $\gcd(t, n)$. Verifying only the aggregate tag product likewise breaks linkability and dual-statement witness extractability. \SFLTRAS{} restores full $t$-of-$n$ security across arbitrary UTXO subsets via single-point Schnorr anchors, event-scoped sorted tags and sequential DLEQ proofs. Native C11 benchmarks and twenty-eight Lean~4.31.0 theorems confirm every result.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
